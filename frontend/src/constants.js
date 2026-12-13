@@ -21,3 +21,9 @@ export const SERIES_1 = "#257de0";
 export const fmtDate = (d) =>
   new Date(d.endsWith("Z") ? d : d + "Z").toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" });
 export const pct = (v) => `${(v * 100).toFixed(1)} %`;
+
+// Decision-engine defaults (backend AUTOINSPECT_DECISION_MIN_CONF / _IGNORE_BELOW)
+export const MIN_CONF = 0.65;
+export const IGNORE_BELOW = 0.4;
+export const detStatus = (c) =>
+  c >= MIN_CONF ? { label: "confirmé", cls: "st-ok" } : c >= IGNORE_BELOW ? { label: "ambigu", cls: "st-amb" } : { label: "ignoré (bruit)", cls: "st-ign" };

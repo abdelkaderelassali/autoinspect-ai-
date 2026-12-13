@@ -153,3 +153,8 @@ textarea { resize: vertical; margin: 8px 0; }
   nav { flex-direction: row; flex-wrap: wrap; }
   main { padding: 16px; }
 }
+.table tr.dim td { color: #9a9a9a; }
+.st { font-size: 11.5px; padding: 2px 7px; border-radius: 4px; white-space: nowrap; }
+.st-ok { background: #e8f1fc; color: #1757ac; }
+.st-amb { background: #fef1e9; color: var(--warning-ink); }
+.st-ign { background: #f3f4f6; color: #777; }
