@@ -13,3 +13,6 @@ reports/qc_viz/
 weights/*.pt
 !weights/.gitkeep
 .DS_Store
+
+# Local demo captures (contain third-party photos, not redistributed)
+screenshots/
