@@ -1,0 +1,33 @@
+# Phase 2 — YOLO-seg training hyper-parameters (cahier des charges §4.1).
+# Any Ultralytics train argument can be set here; CLI flags of train.py override it.
+epochs: 150
+patience: 30
+imgsz: 640
+batch: 16
+optimizer: AdamW
+lr0: 0.001
+lrf: 0.01
+cos_lr: true
+weight_decay: 0.0005
+warmup_epochs: 3
+close_mosaic: 15
+overlap_mask: true
+mask_ratio: 4
+seed: 42
+deterministic: true
+plots: true
+
+# Data augmentation
+mosaic: 1.0          # Mosaic
+fliplr: 0.5          # Random horizontal flip
+flipud: 0.1          # Random vertical flip
+degrees: 10.0        # Rotation (±deg)
+translate: 0.1
+scale: 0.5
+shear: 2.0
+hsv_h: 0.015         # Hue adjustment
+hsv_s: 0.6           # Saturation adjustment
+hsv_v: 0.4           # Brightness
+mixup: 0.05
+copy_paste: 0.2      # instance copy-paste (segmentation only)
+erasing: 0.2

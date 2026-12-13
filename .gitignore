@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+node_modules/
+frontend/dist/
+backend/storage/
+backend/*.db
+.env
+data/
+runs/
+reports/qc_viz/
+weights/*.pt
+!weights/.gitkeep
+.DS_Store
