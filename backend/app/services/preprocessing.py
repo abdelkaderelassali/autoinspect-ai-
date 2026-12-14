@@ -19,8 +19,10 @@ def decode_image(data: bytes) -> np.ndarray:
 
 
 def denoise(img: np.ndarray) -> np.ndarray:
-    """Edge-preserving noise reduction (keeps scratches/cracks sharp)."""
-    return cv2.bilateralFilter(img, d=5, sigmaColor=40, sigmaSpace=40)
+    """Reduce noise while preserving small defects before inference."""
+    # A five-pixel filter softens more of the defect when a small photo is upscaled.
+    diameter = 3 if max(img.shape[:2]) < 640 else 5
+    return cv2.bilateralFilter(img, d=diameter, sigmaColor=40, sigmaSpace=40)
 
 
 def limit_size(img: np.ndarray, max_side: int = 2048) -> np.ndarray:
