@@ -18,6 +18,12 @@ On envoie une photo de portière, capot ou aile, et AutoInspect :
         ml/scripts : conversion COCO→YOLO, fusion, QC masques, entraînement, évaluation, PatchCore
 ```
 
+## Équipe et soutenance
+
+- **Abdelkader Elassali** — objectifs du projet, démonstration, résultats et perspectives.
+- **Aymen Sellag** — architecture du pipeline d’IA, explicabilité, détection d’anomalies et moteur de décision.
+- **Fatima-Zahra Attoubi** — problématique du contrôle qualité visuel.
+
 ## Arborescence
 
 ```
