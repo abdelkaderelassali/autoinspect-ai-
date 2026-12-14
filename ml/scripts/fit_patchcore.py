@@ -30,8 +30,10 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "backend"))
+from app.services import preprocessing as pp  # noqa: E402
 from app.services.anomaly import PatchCoreFeatureExtractor, greedy_coreset  # noqa: E402
 
+DENOISE = True  # must match AUTOINSPECT_DENOISE of the API
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
 
@@ -39,10 +41,19 @@ def list_images(d: Path) -> list[Path]:
     return sorted(p for p in d.rglob("*") if p.suffix.lower() in IMG_EXT)
 
 
+def load(p: Path) -> np.ndarray:
+    """Read an image exactly as the API sees it (size limit + denoising), so the
+    calibrated thresholds match the scores computed at inference time."""
+    img = cv2.imread(str(p))
+    if img is None:
+        raise ValueError(f"unreadable image: {p}")
+    return pp.preprocess(img, DENOISE)
+
+
 def embed(ext: PatchCoreFeatureExtractor, paths: list[Path], bs: int = 8) -> torch.Tensor:
     feats = []
     for i in range(0, len(paths), bs):
-        batch = [ext.preprocess(cv2.imread(str(p))) for p in paths[i : i + bs]]
+        batch = [ext.preprocess(load(p)) for p in paths[i : i + bs]]
         f, _ = ext(torch.cat(batch))
         feats.append(f.reshape(-1, f.shape[-1]).cpu())
         print(f"\r  embedded {min(i + bs, len(paths))}/{len(paths)}", end="", flush=True)
@@ -53,7 +64,7 @@ def embed(ext: PatchCoreFeatureExtractor, paths: list[Path], bs: int = 8) -> tor
 def image_scores(ext, bank, paths) -> np.ndarray:
     out = []
     for p in paths:
-        f, _ = ext(ext.preprocess(cv2.imread(str(p))))
+        f, _ = ext(ext.preprocess(load(p)))
         out.append(float(torch.cdist(f[0], bank.to(f.device)).min(1).values.max()))
     return np.array(out)
 
@@ -73,11 +84,15 @@ def main():
     ap.add_argument("--mvtec", type=Path, help="MVTec AD category root (uses train/good and test/*)")
     ap.add_argument("--backbone", default="wide_resnet50_2")
     ap.add_argument("--coreset", type=float, default=0.1, help="coreset sub-sampling ratio")
+    ap.add_argument("--no-denoise", action="store_true",
+                    help="skip bilateral denoising (only if the API runs with AUTOINSPECT_DENOISE=false)")
     ap.add_argument("--q-uncertain", type=float, default=0.99)
     ap.add_argument("--anomaly-factor", type=float, default=1.25)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--out", type=Path, default=ROOT / "weights/patchcore_bank.pt")
     args = ap.parse_args()
+    global DENOISE
+    DENOISE = not args.no_denoise
 
     rng = random.Random(0)
     test_good, test_bad = [], []

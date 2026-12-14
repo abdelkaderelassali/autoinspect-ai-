@@ -5,6 +5,13 @@ import DefectTable from "./DefectTable";
 import { url } from "../api/client";
 import { fmtDate } from "../constants";
 
+const TIMING_LABELS = {
+  segmentation: "Segmentation (YOLO)",
+  anomaly: "Anomalies (PatchCore)",
+  xai: "Explicabilité (XAI)",
+  total: "Total",
+};
+
 export default function InspectionResult({ inspection, children }) {
   const [hovered, setHovered] = useState(null);
   const i = inspection;
@@ -44,7 +51,7 @@ export default function InspectionResult({ inspection, children }) {
               </dd>
               <dt>PatchCore</dt>
               <dd>{i.anomaly_status}{i.anomaly_score != null && ` (score ${i.anomaly_score.toFixed(3)})`}</dd>
-              <dt>Modèle</dt><dd className="mono">{i.model_version?.split("/").pop()}</dd>
+              <dt>Modèle</dt><dd className="mono">{i.model_version?.split(/[\\/]/).pop() || "—"}</dd>
             </dl>
           </div>
           <div className="card">
@@ -52,7 +59,7 @@ export default function InspectionResult({ inspection, children }) {
             <dl className="kv">
               {["segmentation", "anomaly", "xai", "total"].filter((k) => t[k] != null).map((k) => (
                 <span key={k} style={{ display: "contents" }}>
-                  <dt>{k}</dt><dd className="mono">{t[k].toFixed(0)} ms</dd>
+                  <dt>{TIMING_LABELS[k]}</dt><dd className="mono">{t[k].toFixed(0)} ms</dd>
                 </span>
               ))}
             </dl>

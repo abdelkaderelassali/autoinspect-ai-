@@ -106,7 +106,7 @@ def inspect(
         total_defect_area=d.total_defect_area_px, defect_area_ratio=d.defect_area_ratio,
         global_confidence=d.global_confidence, anomaly_status=res.anomaly["status"],
         anomaly_score=res.anomaly.get("score"), xai_method=res.xai_method,
-        model_version=str(pipeline.segmenter.source), timings_ms=res.timings_ms,
+        model_version=Path(str(pipeline.segmenter.source)).name, timings_ms=res.timings_ms,
     )
 
     folder = s.storage_dir / insp.created_at.strftime("%Y/%m/%d") / insp.id

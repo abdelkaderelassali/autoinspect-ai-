@@ -37,7 +37,8 @@ class PatchCoreFeatureExtractor:
 
         self.torch = torch
         self.device = device
-        weights = "DEFAULT" if pretrained else None
+        # IMAGENET1K_V1 = the ImageNet weights used in the PatchCore paper
+        weights = "IMAGENET1K_V1" if pretrained else None
         net = getattr(torchvision.models, backbone)(weights=weights)
         self.net = net.to(device).eval()
         self.backbone = backbone

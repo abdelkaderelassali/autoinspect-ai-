@@ -1,0 +1,1035 @@
+\documentclass[11pt,a4paper]{article}
+
+% ------------------------------------------------------------------ paquets
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[a4paper,top=2.5cm,bottom=2.5cm,left=2.5cm,right=2.5cm,headheight=14pt]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{fancyhdr}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[hidelinks]{hyperref}
+
+% ------------------------------------------------------------------ style (repris du modèle)
+\setlist[itemize]{label=---}
+\setlength{\parskip}{0.45em}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.25}
+\captionsetup{font=small,labelfont=bf}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\textsc{AutoInspect AI} -- Rapport de projet}
+\fancyhead[R]{EMSI 2025--2026}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,framerule=0.3pt,
+        columns=fullflexible,keepspaces=true,showstringspaces=false}
+
+\addto\captionsfrench{\renewcommand{\listtablename}{Liste des tableaux}\renewcommand{\refname}{Bibliographie}}
+
+\begin{document}
+
+% ================================================================== PAGE DE GARDE
+\begin{titlepage}
+\centering
+\vspace*{2.2cm}
+\includegraphics[width=6.2cm]{figures/logo_emsi.png}\par
+\vspace{3.2cm}
+{\LARGE \textsc{École Marocaine des Sciences de l'Ingénieur}\par}
+\vspace{1.4cm}
+{\large \textsc{Année universitaire 2025--2026}\par}
+\vspace{2.2cm}
+\rule{\linewidth}{0.5pt}\par
+\vspace{0.6cm}
+{\LARGE \bfseries AutoInspect AI :\\[2pt] Agent intelligent de contrôle qualité\\[2pt] visuel des pièces de carrosserie\par}
+\vspace{0.6cm}
+{\large Rapport de projet de fin d'année\par}
+\vspace{0.6cm}
+\rule{\linewidth}{0.5pt}\par
+\vspace{0.6cm}
+\begin{minipage}[t]{0.5\linewidth}
+\raggedright
+{\bfseries\itshape Étudiants :}\\[3pt]
+Abdelkader \textsc{Elassali}\\
+Fatima Zahra \textsc{Attoubi}\\
+Aymen \textsc{Sellag}
+\end{minipage}%
+\begin{minipage}[t]{0.5\linewidth}
+\raggedleft
+{\bfseries\itshape Encadrant :}\\[3pt]
+Pr. Abderrahim \textsc{Larhlimi}
+\end{minipage}
+\vfill
+\end{titlepage}
+
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+% ================================================================== REMERCIEMENTS
+\section*{Remerciements}
+\addcontentsline{toc}{section}{Remerciements}
+
+Nous tenons à exprimer notre profonde gratitude à notre encadrant, \textbf{Pr. Abderrahim Larhlimi}, pour sa disponibilité, la pertinence de ses conseils et la confiance qu'il nous a accordée tout au long de ce projet. Ses remarques, aussi bien sur le fond scientifique que sur la démarche d'ingénierie, nous ont permis de structurer notre travail et d'en améliorer la qualité.
+
+Nous remercions également l'ensemble du corps professoral de l'\textbf{École Marocaine des Sciences de l'Ingénieur (EMSI)} pour la qualité de la formation dispensée, qui nous a donné les bases nécessaires en apprentissage automatique, en vision par ordinateur et en développement logiciel.
+
+Nos remerciements vont aussi aux membres du jury, qui ont accepté d'évaluer ce travail, ainsi qu'aux auteurs des jeux de données et des bibliothèques libres sur lesquels repose ce projet (CarDD, MVTec AD, Stanford Cars, PyTorch, Ultralytics, FastAPI, React).
+
+Enfin, nous remercions nos familles et nos camarades pour leur soutien et leurs encouragements.
+
+\clearpage
+% ================================================================== RÉSUMÉ
+\section*{Résumé}
+\addcontentsline{toc}{section}{Résumé}
+
+Le contrôle qualité visuel des pièces de carrosserie reste, dans de nombreuses chaînes de production, une tâche réalisée à l'œil nu par des opérateurs. Cette inspection est soumise à la fatigue, à la subjectivité et à la contrainte de cadence, ce qui conduit à des défauts non détectés et à des rejets injustifiés.
+
+Ce projet présente \textbf{AutoInspect AI}, un agent intelligent de contrôle qualité visuel qui, à partir d'une simple photo, \emph{détecte}, \emph{segmente}, \emph{explique} et \emph{décide}. La solution combine quatre briques : (1) un modèle de segmentation d'instances \textbf{YOLO26-seg} qui localise au pixel près les bosses, rayures et fissures ; (2) un détecteur d'anomalies non supervisé \textbf{PatchCore}, appris uniquement sur des pièces saines, qui signale les défauts hors taxonomie ; (3) un module d'explicabilité \textbf{LayerCAM/Grad-CAM} qui produit une carte de chaleur justifiant chaque prédiction ; (4) un \textbf{moteur de décision} à règles qui classe la pièce en \textsc{Conforme}, \textsc{Non conforme} ou \textsc{Inspection manuelle}.
+
+Ces briques sont exposées par une API REST \textbf{FastAPI}, les inspections sont historisées dans une base \textbf{SQLite/MySQL} et un tableau de bord \textbf{React} permet l'inspection, la validation opérateur, la consultation de l'historique et le suivi statistique. Sur CPU, la segmentation s'exécute en 260 à 570~ms et le pipeline complet, explicabilité comprise, en 1,4 à 2,7~s par image. Les deux cas de démonstration sont classés correctement et la suite de 18 tests automatisés est entièrement validée.
+
+\textbf{Mots-clés :} contrôle qualité, vision par ordinateur, segmentation d'instances, YOLO, détection d'anomalies, PatchCore, IA explicable, Grad-CAM, FastAPI, React.
+
+\vspace{1em}
+\section*{Abstract}
+\addcontentsline{toc}{section}{Abstract}
+
+Visual quality control of car-body parts is still largely performed by human operators, which makes it sensitive to fatigue, subjectivity and line speed. This project presents \textbf{AutoInspect AI}, an intelligent visual inspection agent that, from a single photo, detects, segments, explains and decides. It combines a \textbf{YOLO26-seg} instance-segmentation model (dents, scratches, cracks), an unsupervised \textbf{PatchCore} anomaly detector trained only on defect-free parts, a \textbf{LayerCAM/Grad-CAM} explainability module, and a rule-based \textbf{decision engine} that labels each part as compliant, non-compliant or requiring manual review. The pipeline is served by a \textbf{FastAPI} REST API, inspections are stored in a relational database, and a \textbf{React} dashboard supports inspection, operator review, history and statistics. On CPU, segmentation runs in 260--570~ms and the full explainable pipeline in 1.4--2.7~s per image.
+
+\textbf{Keywords:} quality inspection, computer vision, instance segmentation, YOLO, anomaly detection, PatchCore, explainable AI, FastAPI, React.
+
+\clearpage
+\tableofcontents
+\clearpage
+\listoffigures
+\addcontentsline{toc}{section}{Liste des figures}
+\listoftables
+\addcontentsline{toc}{section}{Liste des tableaux}
+
+\vspace{1em}
+\section*{Liste des abréviations}
+\addcontentsline{toc}{section}{Liste des abréviations}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Abréviation} & \textbf{Signification} \\
+\midrule
+API & Application Programming Interface (interface de programmation) \\
+CAM & Class Activation Map (carte d'activation de classe) \\
+CNN & Convolutional Neural Network (réseau de neurones convolutif) \\
+CPU / GPU & Processeur central / processeur graphique \\
+IA & Intelligence artificielle \\
+IoU & Intersection over Union \\
+mAP & mean Average Precision (précision moyenne) \\
+ORM & Object-Relational Mapping \\
+PDF & Portable Document Format \\
+REST & Representational State Transfer \\
+SPA & Single Page Application (application monopage) \\
+XAI & eXplainable Artificial Intelligence (IA explicable) \\
+YOLO & You Only Look Once \\
+\bottomrule
+\end{tabularx}
+
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% ================================================================== INTRODUCTION GÉNÉRALE
+\section*{Introduction générale}
+\addcontentsline{toc}{section}{Introduction générale}
+
+L'industrie automobile est l'un des secteurs où l'exigence de qualité est la plus forte : une pièce de carrosserie présentant une bosse, une rayure ou une fissure ne peut pas être assemblée sur un véhicule neuf sans dégrader son aspect, sa valeur et parfois sa sécurité. Au Maroc, la montée en puissance de l'écosystème automobile (usines d'assemblage, équipementiers, sous-traitants d'emboutissage et de peinture) renforce ce besoin de contrôle fiable, rapide et traçable.
+
+Aujourd'hui, ce contrôle visuel reste très souvent manuel. Un opérateur examine chaque pièce sous un éclairage dédié et décide si elle est acceptable. Cette méthode a fait ses preuves, mais elle atteint ses limites : la vigilance baisse au fil des heures, deux contrôleurs n'évaluent pas un micro-défaut de la même façon, la surface exacte d'un défaut est difficile à estimer à l'œil, et la cadence de la ligne impose des décisions en quelques secondes.
+
+Les progrès récents de l'apprentissage profond en vision par ordinateur offrent une alternative. Les modèles de segmentation d'instances localisent un défaut au pixel près ; les méthodes de détection d'anomalies non supervisées repèrent ce qui s'écarte de la normalité sans avoir besoin d'exemples de chaque défaut ; enfin, les techniques d'IA explicable permettent de montrer \emph{pourquoi} un modèle a pris sa décision, condition indispensable à son adoption par les équipes qualité.
+
+C'est dans ce contexte que s'inscrit notre projet de fin d'année : concevoir et réaliser \textbf{AutoInspect AI}, un agent intelligent qui inspecte une photo de pièce de carrosserie, segmente les défauts, explique ses prédictions et rend un verdict de conformité exploitable.
+
+Ce rapport est organisé en six parties. La section~\ref{sec:contexte} présente le contexte, la problématique, les objectifs et la conduite du projet. La section~\ref{sec:etat} dresse un état de l'art des techniques mobilisées. La section~\ref{sec:conception} détaille l'analyse des besoins et la conception de la solution. La section~\ref{sec:modeles} décrit les données et les modèles d'intelligence artificielle. La section~\ref{sec:realisation} présente la réalisation logicielle, et la section~\ref{sec:resultats} les résultats obtenus et leur discussion. Une conclusion générale ouvre enfin sur les perspectives du projet.
+
+\clearpage
+% ================================================================== 1 CONTEXTE
+\section{Contexte général du projet}\label{sec:contexte}
+
+\subsection{Cadre du projet}
+
+Ce projet de fin d'année (PFA) s'inscrit dans le cadre de notre formation d'ingénieur à l'École Marocaine des Sciences de l'Ingénieur (EMSI), spécialité Intelligence Artificielle et Sciences des Données. Il a été réalisé par une équipe de trois étudiants, sous l'encadrement du Pr. Abderrahim Larhlimi, et mobilise les compétences acquises en apprentissage automatique, en vision par ordinateur, en développement web et en gestion de projet.
+
+\subsection{Contexte industriel}
+
+Les pièces de carrosserie (portières, capots, ailes, pare-chocs, hayons) passent par plusieurs étapes de fabrication : emboutissage de la tôle, assemblage, traitement de surface, peinture. Chacune de ces étapes peut introduire des défauts d'aspect ou de structure :
+
+\begin{itemize}
+  \item \textbf{les bosses}, déformations de la tôle dues à un choc ou à un défaut d'emboutissage ;
+  \item \textbf{les rayures}, incisions de la peinture ou du vernis lors de la manutention ;
+  \item \textbf{les fissures}, ruptures du matériau, particulièrement critiques pour les pièces plastiques ;
+  \item \textbf{l'écaillage}, décollement de la peinture lié à un mauvais traitement de surface ;
+  \item \textbf{la rouille}, oxydation du métal non protégé.
+\end{itemize}
+
+Le contrôle de ces défauts conditionne la qualité perçue par le client final et le coût de non-qualité de l'usine : une pièce défectueuse non détectée génère des retouches coûteuses en aval, tandis qu'une pièce saine rejetée à tort représente une perte sèche.
+
+\subsection{Limites de l'inspection visuelle humaine}
+
+\begin{table}[H]
+\centering
+\caption{Limites de l'inspection visuelle manuelle}
+\label{tab:limites}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Limite} & \textbf{Conséquence} \\
+\midrule
+Fatigue & L'attention de l'opérateur baisse au fil des longues sessions ; le taux de défauts non détectés augmente en fin de poste. \\
+Subjectivité & Deux contrôleurs peuvent juger différemment le même micro-défaut ; les critères d'acceptation varient d'une équipe à l'autre. \\
+Mesure imprécise & Il est difficile d'estimer à l'œil la surface exacte d'un défaut, alors que les tolérances sont exprimées en surface. \\
+Cadence & Chaque pièce doit être contrôlée en quelques secondes sans ralentir la ligne. \\
+Traçabilité & La décision n'est pas documentée : aucune image, aucune mesure, aucune justification n'est archivée. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Problématique}
+
+L'automatisation de ce contrôle par l'intelligence artificielle est séduisante, mais un modèle utilisé seul pose deux problèmes. D'une part, c'est une \emph{boîte noire} : il ne justifie pas sa décision, ce qui freine la confiance des équipes qualité. D'autre part, un modèle supervisé ne reconnaît que les défauts qu'il a appris : un défaut rare ou inédit passe inaperçu.
+
+La problématique de ce projet peut donc se formuler ainsi :
+
+\begin{quote}
+\itshape Comment détecter, segmenter et classer automatiquement les défauts visuels des pièces de carrosserie, tout en expliquant la décision du modèle, en signalant les défauts inconnus et en évaluant automatiquement la conformité de la pièce ?
+\end{quote}
+
+\subsection{Objectifs du projet}
+
+L'objectif général est de concevoir et de réaliser un agent intelligent de contrôle qualité visuel, utilisable par un opérateur à travers une interface web. Il se décline en objectifs spécifiques mesurables :
+
+\begin{table}[H]
+\centering
+\caption{Objectifs spécifiques et indicateurs de réussite}
+\label{tab:objectifs}
+\begin{tabularx}{\linewidth}{@{}lLL@{}}
+\toprule
+\textbf{Réf.} & \textbf{Objectif} & \textbf{Indicateur de réussite} \\
+\midrule
+O1 & Segmenter chaque défaut au pixel près & Masque, boîte, classe et confiance pour chaque défaut \\
+O2 & Couvrir une taxonomie de 5 classes & Bosse, rayure, fissure, écaillage, rouille \\
+O3 & Détecter les anomalies hors taxonomie & Score d'anomalie et alerte à partir de pièces saines uniquement \\
+O4 & Expliquer chaque prédiction & Carte de chaleur Grad-CAM / LayerCAM superposée à l'image \\
+O5 & Décider de la conformité & Verdict \textsc{Conforme}, \textsc{Non conforme} ou \textsc{Inspection manuelle} justifié \\
+O6 & Exposer le service par une API & Endpoints REST documentés (\texttt{/inspect}, \texttt{/segment}, \texttt{/explain}, \dots) \\
+O7 & Tracer et piloter & Historique en base, fiche PDF, tableau de bord statistique \\
+O8 & Respecter la cadence & Segmentation $< 800$~ms sur CPU, $< 200$~ms sur GPU \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Démarche et planning}
+
+Le projet a été conduit de manière itérative sur six semaines, en commençant par un cahier des charges validé avec l'encadrant, puis en construisant le pipeline brique par brique, chaque brique étant testée avant l'intégration de la suivante.
+
+\begin{table}[H]
+\centering
+\caption{Planning de réalisation}
+\label{tab:planning}
+\begin{tabularx}{\linewidth}{@{}lLL@{}}
+\toprule
+\textbf{Période} & \textbf{Tâches} & \textbf{Livrable} \\
+\midrule
+Semaine 1 & Cadrage, étude de l'existant, cahier des charges, choix de la taxonomie et des jeux de données & Cahier des charges validé \\
+Semaine 2 & Préparation et harmonisation des données, intégration du modèle YOLO26-seg & Modèle de segmentation opérationnel \\
+Semaine 3 & Moteur de décision, prétraitement, API FastAPI, base de données & API d'inspection de bout en bout \\
+Semaine 4 & Explicabilité (Grad-CAM, LayerCAM, EigenCAM), interface React & Interface d'inspection et heatmaps \\
+Semaine 5 & PatchCore (banque mémoire, calibration des seuils), historique, statistiques, fiche PDF & Application complète \\
+Semaine 6 & Tests, mesures de performance, rédaction du rapport, préparation de la soutenance & Rapport et présentation \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Répartition des tâches}
+
+\begin{table}[H]
+\centering
+\caption{Répartition des responsabilités au sein de l'équipe}
+\label{tab:repartition}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Membre} & \textbf{Responsabilités principales} \\
+\midrule
+Abdelkader \textsc{Elassali} & Contexte et cadrage, modèles d'IA (segmentation, PatchCore, explicabilité), pipeline d'inférence \\
+Aymen \textsc{Sellag} & Architecture logicielle, moteur de décision, API FastAPI, base de données, tests \\
+Fatima Zahra \textsc{Attoubi} & Interface React, tableau de bord, démonstration, mesure et analyse des résultats \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Les trois membres ont participé ensemble à la conception, à l'intégration, aux tests finaux et à la rédaction de ce rapport.
+
+\clearpage
+% ================================================================== 2 ÉTAT DE L'ART
+\section{État de l'art}\label{sec:etat}
+
+\subsection{Inspection visuelle automatisée}
+
+Les premiers systèmes d'inspection automatique reposaient sur des traitements d'image classiques : seuillage, détection de contours (Canny, Sobel), analyse de texture ou comparaison avec une image de référence. Ces approches fonctionnent dans des conditions très contrôlées (éclairage fixe, position identique), mais elles sont fragiles face aux reflets de la peinture, aux variations de teinte et à la diversité des défauts.
+
+Depuis 2012, les réseaux de neurones convolutifs (CNN) ont transformé le domaine. Entraînés sur de grandes quantités d'images, ils apprennent eux-mêmes les caractéristiques visuelles pertinentes et généralisent beaucoup mieux. Trois familles de tâches sont utiles pour l'inspection : la \emph{classification} (la pièce est-elle défectueuse ?), la \emph{détection d'objets} (où est le défaut ?) et la \emph{segmentation} (quels pixels appartiennent au défaut ?).
+
+\subsection{Détection et segmentation d'instances}
+
+\paragraph{Détecteurs à deux étapes.} Mask R-CNN~\cite{maskrcnn} étend Faster R-CNN en ajoutant une branche qui prédit un masque binaire pour chaque objet détecté. Il est précis, mais relativement lent, car il génère d'abord des régions candidates puis les classe.
+
+\paragraph{Détecteurs à une étape : la famille YOLO.} YOLO (\emph{You Only Look Once})~\cite{yolo} traite l'image en une seule passe du réseau et prédit simultanément les boîtes et les classes, ce qui le rend adapté au temps réel. Les versions successives développées notamment par Ultralytics~\cite{ultralytics} ont ajouté la segmentation d'instances : pour chaque défaut, le modèle renvoie une boîte englobante, un masque polygonal, une classe et un score de confiance. \textbf{YOLO26-seg}, la version retenue, offre un bon compromis entre précision et vitesse et s'exécute sur CPU.
+
+\begin{table}[H]
+\centering
+\caption{Comparaison des approches de segmentation d'instances}
+\label{tab:seg}
+\begin{tabularx}{\linewidth}{@{}lLLL@{}}
+\toprule
+\textbf{Approche} & \textbf{Principe} & \textbf{Points forts} & \textbf{Limites} \\
+\midrule
+Traitement d'image classique & Seuils, contours, textures & Simple, sans données d'entraînement & Fragile aux reflets et à l'éclairage \\
+Mask R-CNN & Deux étapes : régions puis masques & Masques précis & Lent, lourd à déployer \\
+YOLO-seg & Une seule passe & Rapide, temps réel, déploiement simple & Moins précis sur les très petits objets \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Détection d'anomalies non supervisée}
+
+Un modèle supervisé ne reconnaît que les classes vues à l'entraînement. Or, en contrôle qualité, les défauts sont rares et variés, et il est impossible d'en collecter des exemples pour tous les cas. La détection d'anomalies non supervisée renverse le problème : on apprend uniquement ce qu'est une pièce \emph{saine}, et l'on signale tout ce qui s'en écarte.
+
+Le jeu de données de référence du domaine est \textbf{MVTec AD}~\cite{mvtec}, qui contient des objets et textures industriels sains (entraînement) et défectueux (test). Plusieurs méthodes y obtiennent d'excellents résultats :
+
+\begin{itemize}
+  \item \textbf{PaDiM}~\cite{padim} modélise chaque position de patch par une loi gaussienne multivariée ;
+  \item \textbf{PatchCore}~\cite{patchcore} stocke des descripteurs de patchs de pièces saines dans une banque mémoire réduite par sous-échantillonnage \emph{coreset}, puis mesure la distance au plus proche voisin. Il atteint plus de 99\,\% d'AUROC image sur MVTec AD.
+\end{itemize}
+
+Nous avons retenu PatchCore pour sa simplicité (aucun entraînement par rétropropagation), ses performances et sa carte d'anomalie localisée.
+
+\subsection{Intelligence artificielle explicable}
+
+Les méthodes de type CAM (\emph{Class Activation Map}) produisent une carte de chaleur indiquant les régions de l'image qui ont le plus influencé la prédiction :
+
+\begin{itemize}
+  \item \textbf{Grad-CAM}~\cite{gradcam} pondère les cartes d'activation d'une couche convolutive par la moyenne des gradients de la sortie par rapport à ces activations ;
+  \item \textbf{LayerCAM}~\cite{layercam} utilise des poids \emph{par pixel} (gradients positifs), ce qui donne des cartes plus fines, utiles pour de petits défauts comme les rayures ;
+  \item \textbf{EigenCAM}~\cite{eigencam} n'utilise pas de gradient : il projette les activations sur leur première composante principale. Il sert de solution de repli lorsque le gradient n'est pas disponible.
+\end{itemize}
+
+\subsection{Synthèse et positionnement}
+
+Les solutions industrielles existantes sont soit des systèmes propriétaires coûteux, soit des démonstrateurs de recherche limités à une seule brique (segmentation \emph{ou} anomalies \emph{ou} explication). AutoInspect AI se positionne comme une chaîne complète et ouverte qui combine les trois et ajoute une couche de décision métier, une interface opérateur et une traçabilité complète.
+
+\begin{table}[H]
+\centering
+\caption{Positionnement d'AutoInspect AI}
+\label{tab:positionnement}
+\begin{tabularx}{\linewidth}{@{}lcccc@{}}
+\toprule
+\textbf{Solution} & \textbf{Segmentation} & \textbf{Anomalies} & \textbf{Explication} & \textbf{Décision} \\
+\midrule
+Inspection manuelle & -- & -- & -- & oui \\
+Modèle supervisé seul & oui & -- & -- & -- \\
+Détecteur d'anomalies seul & -- & oui & partielle & -- \\
+\textbf{AutoInspect AI} & \textbf{oui} & \textbf{oui} & \textbf{oui} & \textbf{oui} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+% ================================================================== 3 CONCEPTION
+\section{Analyse et conception}\label{sec:conception}
+
+\subsection{Acteurs du système}
+
+\begin{table}[H]
+\centering
+\caption{Acteurs du système}
+\label{tab:acteurs}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Acteur} & \textbf{Rôle} \\
+\midrule
+Opérateur qualité & Soumet la photo d'une pièce, consulte le verdict, la heatmap et les défauts, valide ou corrige la décision, télécharge la fiche PDF. \\
+Responsable qualité & Consulte l'historique filtré et le tableau de bord statistique (taux de rejet, défauts fréquents, latences). \\
+Ingénieur IA & Prépare les données, entraîne et évalue les modèles, construit la banque mémoire PatchCore, règle les seuils. \\
+Système d'IA & Acteur système : segmente, score les anomalies, explique et décide. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Besoins fonctionnels}
+
+Chaque besoin est décrit avec sa priorité (\textbf{H} haute, \textbf{M} moyenne) et son critère d'acceptation.
+
+\begin{longtable}{@{}p{1.3cm}p{5.6cm}p{0.9cm}p{6.2cm}@{}}
+\caption{Besoins fonctionnels}\label{tab:bf}\\
+\toprule
+\textbf{Réf.} & \textbf{Description} & \textbf{Prio.} & \textbf{Critère d'acceptation} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Réf.} & \textbf{Description} & \textbf{Prio.} & \textbf{Critère d'acceptation} \\
+\midrule
+\endhead
+BF1 & Téléverser une photo de pièce avec ses métadonnées (type, référence, opérateur) & H & Image acceptée aux formats courants, taille limitée \\
+BF2 & Prétraiter l'image (débruitage, redimensionnement) & H & Image normalisée transmise aux modèles \\
+BF3 & Segmenter les défauts & H & Boîte, masque, classe, confiance et surface pour chaque défaut \\
+BF4 & Calculer un score d'anomalie & H & Score et statut \textsc{Normal}, \textsc{Incertain} ou \textsc{Anomalie} \\
+BF5 & Générer une carte d'explicabilité & H & Heatmap superposée à l'image \\
+BF6 & Rendre un verdict de conformité justifié & H & Verdict et liste des raisons \\
+BF7 & Enregistrer chaque inspection & H & Inspection et défauts persistés en base, images archivées \\
+BF8 & Consulter l'historique avec filtres & M & Filtres par verdict, pièce, défaut, dates \\
+BF9 & Valider ou corriger le verdict & M & Décision opérateur et commentaire enregistrés \\
+BF10 & Générer une fiche d'inspection PDF & M & PDF téléchargeable avec images et défauts \\
+BF11 & Afficher des statistiques & M & Taux de rejet, répartition des défauts, latences \\
+BF12 & Consulter l'état des modèles & M & Modèle chargé, classes, état de PatchCore \\
+\bottomrule
+\end{longtable}
+
+\subsection{Besoins non fonctionnels}
+
+\begin{table}[H]
+\centering
+\caption{Besoins non fonctionnels}
+\label{tab:bnf}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Catégorie} & \textbf{Exigence} \\
+\midrule
+Performance & Segmentation en moins de 800~ms sur CPU et 200~ms sur GPU ; modèles chargés une seule fois au démarrage. \\
+Fiabilité & Le pipeline reste fonctionnel si PatchCore ou l'explicabilité sont indisponibles (statut \textsc{Unavailable}, repli EigenCAM). \\
+Explicabilité & Chaque verdict est accompagné de raisons lisibles et d'une carte de chaleur. \\
+Traçabilité & Images, défauts, scores, version du modèle et temps d'inférence archivés pour chaque inspection. \\
+Configurabilité & Seuils, chemins des modèles et base de données réglables par variables d'environnement. \\
+Maintenabilité & Code organisé en couches (routes, services, données, scripts ML), tests automatisés. \\
+Portabilité & Exécution locale sans GPU ; déploiement conteneurisé avec Docker Compose et MySQL. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Scénario principal : inspection d'une pièce}
+
+\textbf{Acteur :} opérateur qualité.\\
+\textbf{Préconditions :} le serveur est démarré et les modèles sont chargés.\\
+\textbf{Déroulement :}
+\begin{enumerate}
+  \item L'opérateur ouvre la page d'inspection et sélectionne la photo d'une pièce.
+  \item Le système prétraite l'image puis la segmente avec YOLO26-seg.
+  \item PatchCore calcule le score d'anomalie de l'image.
+  \item Le module d'explicabilité produit la carte de chaleur.
+  \item Le moteur de décision applique les règles et rend le verdict.
+  \item L'inspection est enregistrée ; le verdict, les masques, la heatmap et les temps d'inférence sont affichés.
+  \item L'opérateur valide ou corrige la décision et peut télécharger la fiche PDF.
+\end{enumerate}
+\textbf{Alternative :} si l'image est invalide, un message d'erreur explicite est renvoyé.
+
+\subsection{Architecture globale}
+
+L'application suit une architecture client--serveur découplée en quatre zones : l'interface opérateur (React), le service d'inspection (FastAPI), la persistance des inspections (base de données) et le cycle de vie des modèles (scripts hors ligne). La figure~\ref{fig:archi} présente les fichiers du projet et leurs dépendances.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/architecture.png}
+\caption{Architecture logicielle d'AutoInspect AI (fichiers et dépendances)}
+\label{fig:archi}
+\end{figure}
+
+\begin{itemize}
+  \item \textbf{Interface opérateur} (bleu) : application React dont toutes les pages communiquent avec le serveur par un client HTTP unique (\texttt{client.js}).
+  \item \textbf{Service d'inspection} (orange) : application FastAPI (\texttt{main.py}) qui charge les modèles au démarrage et expose les routes REST (\texttt{routes.py}) ; l'orchestrateur \texttt{pipeline.py} enchaîne les étapes d'IA.
+  \item \textbf{Enregistrements} (rose) : session SQLAlchemy et entités \texttt{Inspection} et \texttt{Defect}.
+  \item \textbf{Cycle de vie des modèles} (vert) : scripts hors ligne de préparation des données, d'entraînement, de construction de la banque PatchCore et d'évaluation.
+\end{itemize}
+
+\subsection{Pipeline d'inférence}
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  node distance=0.32cm,
+  box/.style={draw, rounded corners=3pt, align=center, minimum height=1.25cm, text width=1.55cm, font=\scriptsize},
+  key/.style={box, fill=gray!20},
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+\node[box] (a) {\textbf{1}\\Photo};
+\node[box, right=of a] (b) {\textbf{2}\\Prétrait.\\débruitage};
+\node[box, right=of b] (c) {\textbf{3}\\YOLO26-seg\\masques};
+\node[box, right=of c] (d) {\textbf{4}\\PatchCore\\score};
+\node[box, right=of d] (e) {\textbf{5}\\LayerCAM\\heatmap};
+\node[key, right=of e] (f) {\textbf{6}\\Décision\\verdict};
+\node[box, right=of f] (g) {\textbf{7}\\Base, PDF\\interface};
+\foreach \x/\y in {a/b,b/c,c/d,d/e,e/f,f/g} \draw[arr] (\x) -- (\y);
+\end{tikzpicture}
+\caption{Les sept étapes du pipeline d'inspection}
+\label{fig:pipeline}
+\end{figure}
+
+Un seul appel \texttt{POST /api/v1/inspect} exécute l'ensemble du pipeline. L'orchestrateur mesure le temps de chaque étape, ce qui permet de suivre les latences dans le tableau de bord.
+
+\subsection{Taxonomie des défauts}
+
+\begin{table}[H]
+\centering
+\caption{Taxonomie cible des défauts}
+\label{tab:taxonomie}
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+\textbf{Classe} & \textbf{Gravité} & \textbf{Description} \\
+\midrule
+Bosse (\texttt{dent}) & Majeure & Déformation de la surface métallique \\
+Rayure (\texttt{scratch}) & Mineure & Incision de la peinture ou du vernis \\
+Fissure (\texttt{crack}) & Critique & Rupture structurelle du matériau \\
+Écaillage (\texttt{paint\_flaking}) & Majeure & Peinture qui se décolle \\
+Rouille (\texttt{corrosion}) & Critique & Oxydation du métal \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Moteur de décision}
+
+Le moteur de décision transforme les sorties brutes des modèles en verdict opérationnel. Ses règles sont appliquées dans l'ordre :
+
+\begin{table}[H]
+\centering
+\caption{Règles du moteur de décision}
+\label{tab:regles}
+\begin{tabularx}{\linewidth}{@{}cLl@{}}
+\toprule
+\textbf{\#} & \textbf{Règle} & \textbf{Verdict} \\
+\midrule
+1 & Confiance $< 0{,}40$ : détection ignorée (bruit) & -- \\
+2 & Défaut critique confirmé (confiance $\geq 0{,}65$) ou surface confirmée $>$ tolérance & \textsc{Non conforme} \\
+3 & Détection ambiguë ($0{,}40 \leq$ confiance $< 0{,}65$) ou alerte PatchCore & \textsc{Inspection manuelle} \\
+4 & Aucun défaut, ou défauts mineurs sous la tolérance & \textsc{Conforme} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La tolérance de surface s'adapte à la résolution de l'image :
+\begin{equation}
+T = \max\left(50~\text{px}^2,\; 0{,}005 \times W \times H\right)
+\end{equation}
+où $W$ et $H$ sont la largeur et la hauteur de l'image. Les classes critiques (fissure, rouille) et tous les seuils sont configurables. Un défaut critique confirmé rejette la pièce même si une autre zone est ambiguë, car une revue humaine ne changerait pas le résultat.
+
+\subsection{Modèle de données}
+
+\begin{table}[H]
+\centering
+\caption{Tables de la base de données}
+\label{tab:bdd}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Table} & \textbf{Attributs principaux} \\
+\midrule
+\texttt{inspections} & identifiant, date, fichier, type et référence de pièce, opérateur, dimensions, verdict, raisons, nombre de défauts, surface totale, ratio de surface, confiance globale, statut et score PatchCore, méthode XAI, version du modèle, temps d'inférence, chemins des images, décision et commentaire de l'opérateur \\
+\texttt{defects} & identifiant, inspection, indice de détection, classe, gravité, confiance, boîte englobante, polygone du masque, surface en pixels et ratio de surface \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Relation :} une inspection possède zéro, un ou plusieurs défauts ; la suppression d'une inspection supprime ses défauts.
+
+\subsection{Spécification de l'API}
+
+\begin{table}[H]
+\centering
+\caption{Endpoints de l'API REST (préfixe \texttt{/api/v1})}
+\label{tab:api}
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+\textbf{Méthode} & \textbf{Route} & \textbf{Description} \\
+\midrule
+POST & \texttt{/inspect} & Pipeline complet : segmentation, PatchCore, XAI, décision, enregistrement \\
+POST & \texttt{/segment} & Masques et boîtes uniquement \\
+POST & \texttt{/explain} & Carte d'activation Grad-CAM / LayerCAM \\
+GET & \texttt{/inspections} & Historique filtrable et paginé \\
+GET & \texttt{/inspections/\{id\}} & Détail d'une inspection \\
+GET & \texttt{/inspections/\{id\}/report.pdf} & Fiche d'inspection PDF \\
+PATCH & \texttt{/inspections/\{id\}/review} & Validation opérateur \\
+DELETE & \texttt{/inspections/\{id\}} & Suppression d'une inspection \\
+GET & \texttt{/statistics} & Taux de rejet, répartition des défauts, latences \\
+GET & \texttt{/model/info}, \texttt{/taxonomy}, \texttt{/health} & État des modèles, taxonomie, santé du service \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\clearpage
+% ================================================================== 4 DONNÉES ET MODÈLES
+\section{Données et modèles d'intelligence artificielle}\label{sec:modeles}
+
+\subsection{Jeux de données}
+
+\begin{table}[H]
+\centering
+\caption{Jeux de données utilisés}
+\label{tab:datasets}
+\begin{tabularx}{\linewidth}{@{}lllL@{}}
+\toprule
+\textbf{Jeu de données} & \textbf{Volume} & \textbf{Annotations} & \textbf{Rôle dans le projet} \\
+\midrule
+CarDD~\cite{cardd} & 4\,000 images & 9\,000+ masques & Segmentation : bosse, rayure, fissure \\
+Car Parts and Car Damages & 1\,812 images & Polygones & Écaillage et rouille (à intégrer) \\
+MVTec AD~\cite{mvtec} & Objets industriels & Sains / défectueux & Référence pour valider PatchCore \\
+Stanford Cars~\cite{stanfordcars} & 500 photos & Aucune (saines) & Banque mémoire PatchCore de la démonstration \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{CarDD} (\emph{Car Damage Detection}) est le premier jeu de données public à grande échelle dédié aux dommages de carrosserie, avec des annotations de segmentation pour six classes (bosse, rayure, fissure, bris de vitre, phare cassé, pneu crevé). Seules les trois premières correspondent à notre taxonomie.
+
+\subsection{Préparation et harmonisation des données}
+
+Les jeux de données n'utilisent pas les mêmes noms de classes. Le script \texttt{merge\_datasets.py} les fusionne en un jeu unique au format YOLO, en appliquant une table de correspondance définie dans \texttt{taxonomy.py} :
+
+\begin{itemize}
+  \item \texttt{dent}, \texttt{scratch}, \texttt{crack} (CarDD) $\rightarrow$ bosse, rayure, fissure ;
+  \item \texttt{flaking}, \texttt{paint flaking} $\rightarrow$ écaillage ; \texttt{rust}, \texttt{corrosion} $\rightarrow$ rouille ;
+  \item \texttt{glass shatter}, \texttt{lamp broken}, \texttt{tire flat}, \texttt{dislocation} $\rightarrow$ ignorées (hors carrosserie).
+\end{itemize}
+
+Les annotations COCO sont converties en polygones YOLO normalisés (\texttt{coco\_to\_yolo.py}), puis contrôlées visuellement (\texttt{check\_masks.py}).
+
+\subsection{Prétraitement des images}
+
+Avant l'inférence, chaque image subit le même prétraitement, utilisé à l'identique lors de la construction de la banque PatchCore :
+\begin{enumerate}
+  \item décodage et limitation de la taille (côté maximal de 2\,048 pixels) ;
+  \item débruitage par \textbf{filtre bilatéral}, qui réduit le bruit tout en préservant les contours fins des rayures et fissures ;
+  \item redimensionnement \emph{letterbox} en $640 \times 640$ pour YOLO (conservation du rapport d'aspect), et $256 \times 256$ avec normalisation ImageNet pour PatchCore.
+\end{enumerate}
+
+\subsection{Segmentation d'instances avec YOLO26-seg}
+
+Le modèle de segmentation est un \textbf{YOLO26s-seg} (variante \emph{small}) à l'entrée $640 \times 640$. Faute de GPU pour un entraînement complet dans les délais, nous avons intégré un point de contrôle pré-entraîné sur CarDD, publié sous licence AGPL-3.0, et nous en avons ramené les classes vers notre taxonomie. Le script \texttt{train.py} permet de réentraîner le modèle sur le jeu fusionné (5 classes) dès qu'un GPU est disponible.
+
+Pour chaque défaut, le modèle renvoie :
+\begin{itemize}
+  \item une boîte englobante $(x_1, y_1, x_2, y_2)$ ;
+  \item un masque polygonal, à partir duquel est calculée la surface en pixels ;
+  \item une classe et un score de confiance $c \in [0, 1]$.
+\end{itemize}
+
+Le seuil brut du détecteur est fixé à 0,25 afin de laisser au moteur de décision le soin de distinguer les détections confirmées, ambiguës et ignorées.
+
+\subsection{Détection d'anomalies avec PatchCore}
+
+\paragraph{Principe.} PatchCore apprend uniquement à partir de pièces saines. Pour une image, un réseau ResNet-50 pré-entraîné sur ImageNet~\cite{resnet} fournit des caractéristiques de niveau intermédiaire (couches \texttt{layer2} et \texttt{layer3}). Elles sont lissées localement par une moyenne $3 \times 3$, concaténées et projetées en descripteurs de patchs de dimension fixe.
+
+\paragraph{Banque mémoire.} Les descripteurs de toutes les images saines d'entraînement sont rassemblés dans une banque mémoire $\mathcal{M}$, réduite par un sous-échantillonnage glouton \emph{k-center coreset} qui conserve les patchs les plus représentatifs tout en réduisant la taille et le temps de calcul.
+
+\paragraph{Score.} Pour une nouvelle image, chaque patch $p$ reçoit un score égal à sa distance au plus proche voisin dans la banque, et le score de l'image est le maximum sur tous les patchs :
+\begin{equation}
+s(p) = \min_{m \in \mathcal{M}} \lVert p - m \rVert_2, \qquad S(\text{image}) = \max_{p} s(p)
+\end{equation}
+La carte des $s(p)$, redimensionnée à la taille de l'image et lissée par un filtre gaussien, constitue la carte d'anomalie.
+
+\paragraph{Calibration des seuils.} Les seuils sont calculés sur un ensemble de validation de pièces saines, non utilisées pour construire la banque :
+\begin{equation}
+\theta_{\text{incertain}} = Q_{0{,}99}\big(S_{\text{sain}}\big), \qquad \theta_{\text{anomalie}} = 1{,}25 \times \theta_{\text{incertain}}
+\end{equation}
+Une image est \textsc{Normale} si $S < \theta_{\text{incertain}}$, \textsc{Incertaine} si $\theta_{\text{incertain}} \leq S < \theta_{\text{anomalie}}$, et en \textsc{Anomalie} au-delà.
+
+\begin{table}[H]
+\centering
+\caption{Paramètres et calibration de la banque PatchCore}
+\label{tab:patchcore}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Paramètre} & \textbf{Valeur} \\
+\midrule
+Extracteur & ResNet-50 pré-entraîné ImageNet (couches 2 et 3) \\
+Images saines d'entraînement & 150 photos de voitures (Stanford Cars) \\
+Images de calibration & 100 photos saines distinctes \\
+Taux de coreset & 1\,\% \\
+Taille de la banque mémoire & 1\,536 descripteurs \\
+Score nominal moyen (écart-type) & 2,262 (0,150) \\
+Seuil \textsc{Incertain} & 2,745 \\
+Seuil \textsc{Anomalie} & 3,431 \\
+Temps de scoring & environ 0,25~s par image sur CPU \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Explicabilité avec LayerCAM et Grad-CAM}
+
+Le module \texttt{xai.py} accroche des fonctions de rappel (\emph{hooks}) sur les couches de sortie du cou du réseau YOLO, juste avant la tête de détection, afin de récupérer leurs activations $A^k$ et les gradients du score de la classe expliquée $y^c$.
+
+\textbf{Grad-CAM} calcule un poids par canal :
+\begin{equation}
+\alpha_k^c = \frac{1}{Z}\sum_{i,j} \frac{\partial y^c}{\partial A^k_{ij}}, \qquad L^c_{\text{Grad-CAM}} = \mathrm{ReLU}\Big(\sum_k \alpha_k^c A^k\Big)
+\end{equation}
+
+\textbf{LayerCAM}, méthode par défaut, utilise un poids par pixel, ce qui produit des cartes plus fines :
+\begin{equation}
+L^c_{\text{LayerCAM}} = \mathrm{ReLU}\Big(\sum_k \mathrm{ReLU}\Big(\frac{\partial y^c}{\partial A^k}\Big) \odot A^k\Big)
+\end{equation}
+
+Les cartes des différentes échelles sont redimensionnées, combinées, normalisées dans $[0, 1]$, lissées puis superposées à l'image en fausses couleurs (rouge : forte influence, bleu : faible influence). Si aucun gradient n'atteint les couches observées, le module bascule automatiquement sur \textbf{EigenCAM}.
+
+\clearpage
+% ================================================================== 5 RÉALISATION
+\section{Réalisation}\label{sec:realisation}
+
+\subsection{Environnement technique}
+
+\begin{table}[H]
+\centering
+\caption{Technologies retenues et justification}
+\label{tab:techno}
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+\textbf{Couche} & \textbf{Technologies} & \textbf{Justification} \\
+\midrule
+Vision & PyTorch, Ultralytics, torchvision, OpenCV & Référence en apprentissage profond ; YOLO26 et ResNet-50 disponibles ; exécution CPU \\
+Backend & Python, FastAPI, Pydantic, Uvicorn & Même langage que les modèles, rapide, documentation OpenAPI automatique \\
+Données & SQLAlchemy, SQLite, MySQL & ORM unique ; SQLite en développement, MySQL en production \\
+Rapports & ReportLab & Génération de fiches PDF côté serveur \\
+Frontend & React, Vite, React Router, Recharts & Composants réutilisables, démarrage rapide, graphiques intégrés \\
+Déploiement & Docker, Docker Compose, Nginx & Environnement reproductible : API, base MySQL et interface \\
+Qualité & pytest & Tests automatisés du moteur de décision, de l'API et de PatchCore \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Organisation du code}
+
+\begin{lstlisting}
+autoinspect-ai/
+  backend/app/
+    main.py              application FastAPI, chargement des modeles
+    api/routes.py        endpoints REST
+    core/config.py       configuration (seuils, chemins, base)
+    services/
+      pipeline.py        orchestration de l'inspection
+      preprocessing.py   debruitage, letterbox
+      segmentation.py    YOLO26-seg
+      anomaly.py         PatchCore
+      xai.py             Grad-CAM / LayerCAM / EigenCAM
+      decision.py        moteur de decision
+      reporting.py       fiche PDF
+    db/                  session et modeles SQLAlchemy
+    taxonomy.py          classes, gravites, correspondances
+  backend/tests/         tests pytest
+  frontend/src/          pages et composants React
+  ml/scripts/            preparation, entrainement, PatchCore, evaluation
+  weights/               poids YOLO et banque PatchCore
+  docker-compose.yml
+\end{lstlisting}
+
+\subsection{Backend FastAPI}
+
+Au démarrage, \texttt{main.py} crée une instance unique du pipeline : le modèle YOLO, la banque PatchCore et le module d'explicabilité sont chargés une seule fois en mémoire, ce qui évite de les recharger à chaque requête. Les routes sont montées sous le préfixe \texttt{/api/v1} et la base de données est initialisée.
+
+Lors d'un appel à \texttt{/inspect}, la route décode l'image, appelle le pipeline, enregistre les images produites (originale, superposition des masques, heatmap, carte d'anomalie) dans un dossier daté, puis persiste l'inspection et ses défauts. La réponse JSON contient le verdict, les raisons, les défauts détaillés, le résultat PatchCore et les temps d'inférence de chaque étape. Un extrait est donné en annexe~\ref{ann:json}.
+
+Toute la configuration est centralisée dans \texttt{config.py} et peut être surchargée par des variables d'environnement préfixées \texttt{AUTOINSPECT\_} : seuils de décision, chemins des poids, méthode d'explicabilité, appareil de calcul et URL de la base.
+
+\subsection{Interface opérateur React}
+
+L'interface est une application monopage composée de cinq écrans :
+
+\begin{table}[H]
+\centering
+\caption{Écrans de l'interface opérateur}
+\label{tab:ecrans}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Écran} & \textbf{Contenu} \\
+\midrule
+Inspection & Téléversement d'une photo, métadonnées, affichage du résultat \\
+Détail d'inspection & Verdict et raisons, onglets segmentation / heatmap / PatchCore / original, réglage de l'opacité des masques, synthèse, temps d'inférence, validation opérateur, fiche PDF, tableau des défauts \\
+Historique & Liste filtrable des inspections (verdict, pièce, défaut, dates) \\
+Tableau de bord & Taux de rejet, répartition des verdicts et des défauts, latences \\
+Modèles & Modèle de segmentation chargé, classes, état de la banque PatchCore \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/ecran_detail.png}
+\caption{Écran de détail d'une inspection (pare-chocs classé non conforme)}
+\label{fig:ecran-detail}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{figures/ecran_dashboard.png}
+\caption{Tableau de bord statistique}
+\label{fig:ecran-dashboard}
+\end{figure}
+
+Chaque défaut détecté est affiché avec son statut de décision : \emph{confirmé} (confiance $\geq 0{,}65$), \emph{ambigu} (entre 0,40 et 0,65) ou \emph{ignoré} (sous 0,40). L'opérateur comprend ainsi immédiatement pourquoi le verdict a été rendu. Sa validation est prioritaire sur le verdict automatique dans les statistiques.
+
+\subsection{Fiche d'inspection PDF}
+
+Le module \texttt{reporting.py} génère, pour chaque inspection, une fiche PDF regroupant les métadonnées, le verdict et ses raisons, les images (originale, segmentation, heatmap) et le tableau des défauts. Cette fiche répond au besoin de traçabilité qualité et peut être archivée avec le lot de production.
+
+\subsection{Tests automatisés}
+
+\begin{table}[H]
+\centering
+\caption{Stratégie de test}
+\label{tab:tests}
+\begin{tabularx}{\linewidth}{@{}lLL@{}}
+\toprule
+\textbf{Type} & \textbf{Objet} & \textbf{Méthode} \\
+\midrule
+Tests unitaires & Moteur de décision : seuils, tolérance, classes critiques, priorité des règles & Cas connus construits à la main \\
+Tests d'API & Routes d'inspection, d'historique, de validation, de statistiques, de suppression & Client HTTP de test, vérification des codes et du contenu \\
+Test PatchCore & Coreset, scoring et seuils & Données synthétiques \\
+Tests de bout en bout & Parcours complet sur photos réelles & Scénarios manuels dans l'interface \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La suite \texttt{pytest} comprend \textbf{18 tests}, tous validés. Le frontend est compilé sans erreur avec Vite.
+
+\subsection{Déploiement}
+
+Le fichier \texttt{docker-compose.yml} décrit trois services : la base \textbf{MySQL}, l'\textbf{API} FastAPI et l'\textbf{interface} React servie par Nginx, qui relaie les appels \texttt{/api} vers le serveur. Une seule commande suffit à démarrer l'ensemble :
+
+\begin{lstlisting}
+docker compose up --build
+\end{lstlisting}
+
+En développement, l'API peut être lancée directement avec Uvicorn et l'interface avec le serveur Vite, la base SQLite étant créée automatiquement.
+
+\clearpage
+% ================================================================== 6 RÉSULTATS
+\section{Résultats et discussion}\label{sec:resultats}
+
+\subsection{Cas de démonstration}
+
+Deux photos réelles de véhicules endommagés ont servi de cas de démonstration lors de la soutenance.
+
+\paragraph{Cas 1 : pare-chocs endommagé.} Le modèle détecte une fissure (confiance 0,66) ainsi que deux rayures (0,80 et 0,59). La fissure, défaut critique confirmé, et la surface endommagée de 36\,904~px$^2$, très supérieure à la tolérance de 758~px$^2$, conduisent au verdict \textsc{Non conforme}.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{figures/pare_chocs_overlay.jpg}\caption{Segmentation}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{figures/pare_chocs_heatmap.jpg}\caption{LayerCAM}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{figures/pare_chocs_anomaly.jpg}\caption{PatchCore}\end{subfigure}
+\caption{Cas 1 : pare-chocs endommagé, verdict \textsc{Non conforme}}
+\label{fig:cas1}
+\end{figure}
+
+La carte LayerCAM concentre l'attention sur la zone de la fissure et sur la peinture endommagée : la décision repose bien sur le défaut et non sur un élément du décor.
+
+\paragraph{Cas 2 : portière enfoncée.} Le modèle détecte une bosse avec une confiance de 0,54, comprise entre 0,40 et 0,65. La détection est donc \emph{ambiguë} et le verdict est \textsc{Inspection manuelle} : plutôt que de trancher seul, le système demande à un opérateur de confirmer ou de corriger.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{figures/portiere_overlay.jpg}\caption{Segmentation}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{figures/portiere_heatmap.jpg}\caption{LayerCAM}\end{subfigure}\hfill
+\begin{subfigure}{0.32\linewidth}\includegraphics[width=\linewidth]{figures/portiere_anomaly.jpg}\caption{PatchCore}\end{subfigure}
+\caption{Cas 2 : portière enfoncée, verdict \textsc{Inspection manuelle}}
+\label{fig:cas2}
+\end{figure}
+
+\subsection{Temps d'inférence}
+
+Les mesures ont été réalisées sur un ordinateur portable sans GPU.
+
+\begin{table}[H]
+\centering
+\caption{Temps d'inférence mesurés sur CPU (inspection du cas 1)}
+\label{tab:temps}
+\begin{tabular}{@{}lr@{}}
+\toprule
+\textbf{Étape} & \textbf{Durée} \\
+\midrule
+Segmentation (YOLO26-seg) & 264~ms \\
+Anomalies (PatchCore) & 234~ms \\
+Explicabilité (LayerCAM) & 908~ms \\
+\midrule
+\textbf{Total} & \textbf{1\,409~ms} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Sur l'ensemble des essais, la segmentation varie de 260 à 570~ms, ce qui respecte l'objectif de 800~ms sur CPU. L'explicabilité est l'étape la plus coûteuse, car elle nécessite une rétropropagation du gradient ; le pipeline complet prend entre 1,4 et 2,7~s.
+
+\subsection{Comportement de PatchCore}
+
+Sur les photos de test, trois voitures saines sur quatre sont classées \textsc{Normales} et une \textsc{Incertaine} (score 2,82). Les deux photos endommagées obtiennent des scores de 2,22 et 2,16, sous le seuil \textsc{Incertain}. PatchCore n'apporte donc pas d'alerte supplémentaire sur ces photos de rue. Ce résultat s'explique : la banque mémoire a été construite à partir de photos de voitures entières prises dans des décors très variés (rue, parking, salon), si bien que la \og{}normalité\fg{} apprise est très large. PatchCore est conçu pour des images acquises dans des conditions stables, comme sur un poste de contrôle industriel, où il atteint d'excellentes performances sur MVTec AD.
+
+\subsection{Conformité au cahier des charges}
+
+\begin{table}[H]
+\centering
+\caption{Résultats mesurés par rapport aux objectifs}
+\label{tab:resultats}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.3cm}>{\raggedright\arraybackslash}p{2.6cm}L>{\raggedright\arraybackslash}p{2.2cm}@{}}
+\toprule
+\textbf{Critère} & \textbf{Cible} & \textbf{Mesuré} & \textbf{Statut} \\
+\midrule
+Segmentation sur CPU & $< 800$~ms & 260 à 570~ms & Atteint \\
+Pipeline complet avec XAI & -- & 1,4 à 2,7~s & À optimiser \\
+Classes de défauts & 5 & 3 (bosse, rayure, fissure) & Partiel \\
+Verdicts des cas de démonstration & Cohérents & 2 / 2 & Atteint \\
+Détection d'anomalies & Active & Active, peu sensible sur photos de rue & Partiel \\
+Explicabilité & Heatmap par inspection & LayerCAM, Grad-CAM, EigenCAM & Atteint \\
+API REST & 5 endpoints & 5 endpoints + historique, PDF, validation & Atteint \\
+Tests automatisés & -- & 18 / 18 réussis & Atteint \\
+mAP, IoU, Dice & Sur jeu de test & Non mesurés & À faire \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Limites}
+
+\begin{itemize}
+  \item \textbf{Couverture des classes :} le modèle actuel reconnaît trois classes sur cinq ; l'écaillage et la rouille nécessitent un réentraînement sur le jeu fusionné.
+  \item \textbf{Évaluation quantitative :} les métriques mAP, IoU et Dice n'ont pas encore été mesurées sur un jeu de test annoté issu d'un poste de contrôle réel.
+  \item \textbf{PatchCore :} peu discriminant sur des photos de rue aux arrière-plans variés ; il doit être calibré sur des images prises dans des conditions industrielles stables.
+  \item \textbf{Temps de l'explicabilité :} sur CPU, la génération de la heatmap représente environ deux tiers du temps total.
+  \item \textbf{Licence du modèle :} le point de contrôle YOLO utilisé est sous licence AGPL-3.0 et les données CarDD sont réservées à un usage non commercial ; un déploiement industriel impose un réentraînement sur des données propres.
+\end{itemize}
+
+\clearpage
+% ================================================================== CONCLUSION
+\section*{Conclusion générale et perspectives}
+\addcontentsline{toc}{section}{Conclusion générale et perspectives}
+
+Ce projet nous a permis de concevoir et de réaliser \textbf{AutoInspect AI}, un agent intelligent de contrôle qualité visuel des pièces de carrosserie. À partir d'une simple photo, la solution segmente les défauts avec YOLO26-seg, évalue le caractère anormal de la pièce avec PatchCore, explique ses prédictions par des cartes LayerCAM et rend un verdict de conformité justifié grâce à un moteur de décision à règles. L'ensemble est accessible par une API REST et un tableau de bord web, et chaque inspection est tracée en base de données et dans une fiche PDF.
+
+Le système répond à la problématique posée : il détecte et segmente les défauts connus, signale les cas douteux au lieu de trancher à tort, et rend chaque décision explicable, ce qui est essentiel pour l'adoption par les équipes qualité. Les objectifs de performance sur CPU sont atteints pour la segmentation et les deux cas de démonstration sont correctement classés.
+
+Sur le plan personnel, ce projet nous a fait travailler sur toute la chaîne d'un produit d'intelligence artificielle : de la préparation des données au déploiement, en passant par les modèles, l'explicabilité, l'architecture logicielle et l'interface utilisateur. Il nous a aussi appris à faire des choix pragmatiques sous contrainte de temps et de matériel, et à présenter honnêtement les limites d'un système.
+
+\subsection*{Perspectives}
+
+\begin{itemize}
+  \item \textbf{Réentraîner YOLO26-seg} sur le jeu fusionné CarDD + Car Parts and Car Damages pour couvrir les cinq classes, puis mesurer mAP, IoU et Dice sur un jeu de test dédié.
+  \item \textbf{Calibrer PatchCore} sur des photos prises sur un vrai poste de contrôle (éclairage et cadrage fixes), par type de pièce.
+  \item \textbf{Accélérer l'explicabilité} en l'exécutant sur GPU, ou uniquement à la demande pour les verdicts négatifs ou douteux.
+  \item \textbf{Boucle d'amélioration continue :} réutiliser les corrections des opérateurs comme nouvelles annotations pour réentraîner le modèle.
+  \item \textbf{Intégration industrielle :} connexion à une caméra de ligne et au système d'information qualité de l'usine.
+\end{itemize}
+
+\clearpage
+% ================================================================== BIBLIOGRAPHIE
+\addcontentsline{toc}{section}{Bibliographie}
+\begin{thebibliography}{99}
+
+\bibitem{yolo} J.~Redmon, S.~Divvala, R.~Girshick, A.~Farhadi. \emph{You Only Look Once: Unified, Real-Time Object Detection}. CVPR, 2016.
+
+\bibitem{ultralytics} Ultralytics. \emph{Ultralytics YOLO documentation}. \url{https://docs.ultralytics.com}.
+
+\bibitem{maskrcnn} K.~He, G.~Gkioxari, P.~Dollár, R.~Girshick. \emph{Mask R-CNN}. ICCV, 2017.
+
+\bibitem{resnet} K.~He, X.~Zhang, S.~Ren, J.~Sun. \emph{Deep Residual Learning for Image Recognition}. CVPR, 2016.
+
+\bibitem{cardd} X.~Wang, W.~Li, Z.~Wu. \emph{CarDD: A New Dataset for Vision-Based Car Damage Detection}. IEEE Transactions on Intelligent Transportation Systems, 2023.
+
+\bibitem{mvtec} P.~Bergmann, M.~Fauser, D.~Sattlegger, C.~Steger. \emph{MVTec AD: A Comprehensive Real-World Dataset for Unsupervised Anomaly Detection}. CVPR, 2019.
+
+\bibitem{stanfordcars} J.~Krause, M.~Stark, J.~Deng, L.~Fei-Fei. \emph{3D Object Representations for Fine-Grained Categorization}. ICCV Workshops, 2013.
+
+\bibitem{padim} T.~Defard, A.~Setkov, A.~Loesch, R.~Audigier. \emph{PaDiM: a Patch Distribution Modeling Framework for Anomaly Detection and Localization}. ICPR Workshops, 2021.
+
+\bibitem{patchcore} K.~Roth, L.~Pemula, J.~Zepeda, B.~Schölkopf, T.~Brox, P.~Gehler. \emph{Towards Total Recall in Industrial Anomaly Detection}. CVPR, 2022.
+
+\bibitem{gradcam} R.~R.~Selvaraju, M.~Cogswell, A.~Das, R.~Vedantam, D.~Parikh, D.~Batra. \emph{Grad-CAM: Visual Explanations from Deep Networks via Gradient-based Localization}. ICCV, 2017.
+
+\bibitem{layercam} P.-T.~Jiang, C.-B.~Zhang, Q.~Hou, M.-M.~Cheng, Y.~Wei. \emph{LayerCAM: Exploring Hierarchical Class Activation Maps for Localization}. IEEE Transactions on Image Processing, 2021.
+
+\bibitem{eigencam} M.~B.~Muhammad, M.~Yeasin. \emph{Eigen-CAM: Class Activation Map using Principal Components}. IJCNN, 2020.
+
+\bibitem{fastapi} S.~Ramírez. \emph{FastAPI documentation}. \url{https://fastapi.tiangolo.com}.
+
+\end{thebibliography}
+
+\clearpage
+% ================================================================== ANNEXES
+\section*{Annexes}
+\addcontentsline{toc}{section}{Annexes}
+
+\subsection*{Annexe A : extrait de réponse de l'API \texttt{/inspect}}\label{ann:json}
+
+\begin{lstlisting}
+{
+  "verdict": "NON_CONFORME",
+  "reasons": [
+    "Défaut critique confirmé : crack",
+    "Surface endommagée 36904 px² > tolérance 758 px²"
+  ],
+  "num_defects": 3,
+  "anomaly_status": "NORMAL",
+  "anomaly_score": 2.216,
+  "xai_method": "layercam",
+  "model_version": "autoinspect-seg.pt",
+  "timings_ms": {"segmentation": 264, "anomaly": 234,
+                 "xai": 908, "total": 1409},
+  "defects": [
+    {"class_name": "crack", "severity": "critical",
+     "confidence": 0.66, "area_pixels": ..., ...},
+    {"class_name": "scratch", "severity": "minor",
+     "confidence": 0.80, "area_pixels": ..., ...},
+    {"class_name": "scratch", "severity": "minor",
+     "confidence": 0.59, "area_pixels": ..., ...}
+  ]
+}
+\end{lstlisting}
+
+\subsection*{Annexe B : principaux paramètres de configuration}
+
+\begin{table}[H]
+\centering
+\caption{Paramètres de configuration (variables \texttt{AUTOINSPECT\_*})}
+\label{tab:config}
+\begin{tabularx}{\linewidth}{@{}llL@{}}
+\toprule
+\textbf{Paramètre} & \textbf{Défaut} & \textbf{Rôle} \\
+\midrule
+\texttt{decision\_ignore\_below} & 0,40 & Sous ce seuil, la détection est ignorée \\
+\texttt{decision\_min\_conf} & 0,65 & À partir de ce seuil, la détection est confirmée \\
+\texttt{decision\_max\_area\_px} & 50 & Tolérance minimale de surface (px$^2$) \\
+\texttt{decision\_max\_area\_ratio} & 0,005 & Tolérance relative (0,5\,\% de l'image) \\
+\texttt{decision\_critical\_classes} & crack, corrosion & Classes rejetées dès confirmation \\
+\texttt{yolo\_imgsz} & 640 & Taille d'entrée de YOLO \\
+\texttt{yolo\_conf} & 0,25 & Seuil brut du détecteur \\
+\texttt{xai\_method} & layercam & Méthode d'explicabilité \\
+\texttt{denoise} & vrai & Débruitage bilatéral \\
+\texttt{device} & cpu & Appareil de calcul \\
+\texttt{database\_url} & SQLite & URL de la base (MySQL en production) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Annexe C : commandes utiles}
+
+\begin{lstlisting}
+# API en developpement
+uvicorn app.main:app --app-dir backend --port 8000
+
+# Interface React
+npm --prefix frontend run dev
+
+# Construction de la banque PatchCore
+python ml/scripts/fit_patchcore.py --train data/good_parts_fast/train \
+       --calib data/good_parts/val --backbone resnet50 --coreset 0.01
+
+# Tests
+pytest backend/tests
+\end{lstlisting}
+
+\end{document}
